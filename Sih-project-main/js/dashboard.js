@@ -5,11 +5,10 @@ let adminAlertCount = 0;
 let userAlertCount = 0;
 let powerChart;
 
-// Config: set PROXY_BASE to route through a CORS-friendly proxy (leave empty for direct calls)
-// Example local proxy: 'http://localhost:3001/' then API_URL becomes 'http://localhost:3001/fetch_data'
-const EXTERNAL_API = "https://ecomlancers.com/Sih_Api/fetch_data";
-const PROXY_BASE = "http://localhost:3001/";
-const API_URL = EXTERNAL_API ? `${EXTERNAL_API}fetch_data` : EXTERNAL_API;
+// ✅ Use CORS-anywhere for testing (allows browser requests)
+const API_URL = "https://cors-anywhere.herokuapp.com/https://ecomlancers.com/Sih_Api/fetch_data";
+
+
 
 // Lazy loader for Chart.js if CDN didn't load yet
 let chartJsLoadPromise = null;
@@ -291,57 +290,32 @@ async function fetchPowerReadings() {
     if (response.code === 200 || response.success === true) {
       let readings = [];
 
-      // Handle both array and JSON-string payloads
       if (Array.isArray(response.data)) {
         readings = response.data;
       } else if (typeof response.data === "string") {
-        try {
-          readings = JSON.parse(response.data);
-        } catch (e) {
-          console.error("Failed to parse API data string:", e);
-        }
-      } else if (typeof response.data === "object" && response.data !== null) {
-        // Some APIs might wrap data differently
-        readings = response.data.readings || [];
+        readings = JSON.parse(response.data);
       }
 
-      console.debug("Raw response.data type:", typeof response.data);
-      if (typeof response.data === "string") {
-        console.debug(
-          "Raw response.data (truncated):",
-          response.data.slice(0, 200)
-        );
-      }
-
-      if (!Array.isArray(readings)) {
-        console.warn(
-          "Unexpected readings format; coercing to empty array.",
-          readings
-        );
-        readings = [];
-      }
-
-      // Normalize and sort
       readings = normalizeReadings(readings);
       readings = sortReadingsChronologically(readings);
 
       if (readings.length === 0) {
-        console.warn("⚠️ API returned no usable readings.");
         showChartInfoMessage("No data available from API.");
-        return; // Do not draw random data
+        return;
       }
 
-      // Use most recent 6 entries (chronologically sorted -> take last 6)
       const latest = readings.slice(-6);
-      console.debug("Updating chart with readings:", latest);
       updatePowerChart(latest);
-    } else {
-      console.error("API error:", response);
-      showChartInfoMessage("Failed to load data from API.");
+
+      // ✅ Show latest reading
+      const last = latest[latest.length - 1];
+      document.getElementById("voltageReading").textContent = last.voltage || "--";
+      document.getElementById("currentReading").textContent = last.current || "--";
+      document.getElementById("powerReading").textContent = last.power || "--";
     }
   } catch (err) {
     console.error("Fetch error:", err);
-    showChartInfoMessage("Unable to reach API. Please try again later.");
+    showChartInfoMessage("Unable to reach API.");
   }
 }
 
